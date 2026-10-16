@@ -141,6 +141,29 @@ FROM users
 WHERE email = 'priya.sharma@example.com';
 ```
 
+### Bulk insert 25 test users (with working login passwords)
+Requires the `pgcrypto` extension (one-time, per database) so the hash it generates
+is real bcrypt — these accounts can log in through the app, not just exist as rows.
+Every seeded user shares the password **`Test@1234`**.
+```sql
+CREATE EXTENSION IF NOT EXISTS pgcrypto;
+
+INSERT INTO users (email, password_hash, full_name, profession, gender, is_active, created_at, updated_at)
+SELECT
+    'testuser' || n || '@example.com',
+    crypt('Test@1234', gen_salt('bf', 10)),
+    'Test User ' || n,
+    'QA Tester',
+    CASE WHEN n % 2 = 0 THEN 'Female' ELSE 'Male' END,
+    TRUE,
+    NOW(),
+    NOW()
+FROM generate_series(1, 25) AS n
+ON CONFLICT (email) DO NOTHING;
+```
+Adjust `generate_series(1, 25)` for a different count, or the email/password literals to taste.
+`ON CONFLICT (email) DO NOTHING` makes it safe to re-run without duplicate-key errors.
+
 ---
 
 ## 5. Blog Content Queries
